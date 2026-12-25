@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hora de estudo</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:grid;place-items:center;background:#0f1626;color:#fff;font:500 16px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;padding:14px;text-align:center}
+main{display:grid;justify-items:center;gap:14px;width:100%}
+.r{position:relative;width:min(210px,62vw,56vh);aspect-ratio:1}
+svg{width:100%;height:100%;transform:rotate(-90deg)}
+circle{fill:none;stroke-width:7}
+.t{stroke:#ffffff1f}
+#arco{stroke:#e2b866;stroke-linecap:round;stroke-dasharray:289}
+time{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(20px,11vw,46px);font-weight:700;font-variant-numeric:tabular-nums}
+p{max-width:32ch;text-wrap:balance;min-height:2.8em}
+div.b{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{font:700 17px/1 system-ui,"Segoe UI",Roboto,sans-serif;min-height:48px;padding:0 min(24px,6vw);border:0;border-radius:12px;cursor:pointer;background:#e2b866;color:#161003}
+#zera{background:#ffffff1f;color:#fff}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.fim{background:#d6400b}.fim #arco{stroke:#fff}.fim #vai{background:#fff;color:#8f2900}
+[hidden]{display:none}
+@media (prefers-reduced-motion:no-preference){.fim .r{animation:t .5s infinite}@keyframes t{25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}}
+</style>
+<main>
+  <div class="r"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="t" cx="50" cy="50" r="46"/><circle id="arco" cx="50" cy="50" r="46"/></svg><time id="hora" role="timer"></time></div>
+  <p id="msg" aria-live="polite"></p>
+  <div class="b"><button id="vai"></button><button id="zera" hidden>Recomeçar</button></div>
+</main>
+<script>
+// #5 no fim do endereço faz o relógio durar 5 segundos (só para teste).
+const TOTAL=(+location.hash.slice(1)||3600)*1000,$=i=>document.getElementById(i);
+let estado='pronto',resta=TOTAL,fim=0,ctx,som,quando=0;
+
+// O apito é agendado já no toque em Começar: navegador em segundo plano atrasa o relógio da página, mas não o do áudio.
+function agenda(seg){
+  cala();
+  som=ctx.createOscillator();const g=ctx.createGain();som.type='square';som.frequency.value=1050;g.gain.value=0;
+  quando=ctx.currentTime+seg;
+  for(let n=0;n<40;n++)for(let k=0;k<4;k++){const t=quando+n*1.4+k*.18;g.gain.setValueAtTime(.25,t);g.gain.setValueAtTime(0,t+.1)}
+  som.connect(g).connect(ctx.destination);som.start();som.stop(quando+56);
+}
+function cala(){if(som){som.stop();som.disconnect();som=null}}
+
+function mostra(){
+  const s=Math.ceil(resta/1000),h=s/3600|0,d=n=>String(n).padStart(2,'0');
+  $('hora').textContent=(h?h+':':'')+d((s%3600)/60|0)+':'+d(s%60);
+  $('arco').style.strokeDashoffset=289*(1-resta/TOTAL);
+  $('vai').textContent={pronto:'Começar 1 hora',rodando:'Pausar',pausado:'Continuar',fim:'Parar o apito'}[estado];
+  $('msg').textContent={pronto:'Toque e estude 1 hora. Ele apita quando acabar.',rodando:'Estudando. Deixe esta página aberta e o som ligado.',pausado:'Pausado. Volte quando quiser.',fim:'Hora de estudo feita! Marque no seu painel.'}[estado];
+  $('zera').hidden=!['rodando','pausado'].includes(estado);
+  document.body.className=estado;
+}
+function passo(){
+  if(estado!=='rodando')return;
+  resta=Math.max(0,fim-Date.now());
+  // Se o aparelho dormiu, o áudio parou junto: apita assim que voltar.
+  if(!resta){estado='fim';ctx.resume();if(quando-ctx.currentTime>1)agenda(0)}
+  mostra();
+}
+$('vai').onclick=()=>{
+  if(estado==='rodando'){passo();if(estado==='rodando'){estado='pausado';cala()}}
+  else if(estado==='fim'){cala();estado='pronto';resta=TOTAL}
+  else{ctx??=new AudioContext();ctx.resume();estado='rodando';fim=Date.now()+resta;agenda(resta/1000)}
+  mostra();
+};
+$('zera').onclick=()=>{cala();estado='pronto';resta=TOTAL;mostra()};
+setInterval(passo,250);document.addEventListener('visibilitychange',passo);mostra();
+</script>
+</html>
